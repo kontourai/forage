@@ -221,7 +221,7 @@ failure. It reads `options.store` but never writes to it.
 | `maxResponseBytes` | A positive integer ceiling on the body kept. A larger declared `Content-Length` fails early. Otherwise the body is checked as it is read, but the guard downloads the whole response before returning it, so with the guard this limits what is kept, not what is downloaded. Rendered HTML over the limit falls back to the plain snapshot with a warning. |
 | `renderImpl` | A `RenderImpl` to use instead of loading `playwright`. |
 | `now`, `clock`, `sleep`, `random`, `schedule` | Injectable time and randomness, for tests. |
-| `politenessState`, `robotsCache` | Maps that share politeness timing and robots.txt rules across calls. They default to process-wide maps. |
+| `politenessState`, `robotsCache` | Maps that share politeness timing and robots.txt rules across calls. They default to process-wide maps. The robots cache retains rules from HTTP 200 and empty rules for 404 or 410. After a failed or incomplete lookup the next request checks again. |
 
 #### FetchErrorKind
 

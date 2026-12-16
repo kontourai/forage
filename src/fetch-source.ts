@@ -182,9 +182,10 @@ async function loadRobots(
     timeoutMs,
     resolved,
   );
+  // A failed lookup can be specific to this request's transport or
+  // redirect policy. Never cache its temporary allow-all fallback.
   if (error || !response) {
     const rules: RobotsRules = { rules: [], sitemaps: [] };
-    resolved.robotsCache.set(origin, rules);
     return {
       rules,
       warning: `robots.txt for ${origin} unreachable (${error?.kind ?? "no response"}); proceeding (fail-open)`,
@@ -192,7 +193,6 @@ async function loadRobots(
   }
   if (response.status >= 500 || response.status === 429) {
     const rules: RobotsRules = { rules: [], sitemaps: [] };
-    resolved.robotsCache.set(origin, rules);
     return {
       rules,
       warning: `robots.txt for ${origin} returned ${response.status}; proceeding (fail-open)`,
@@ -200,7 +200,7 @@ async function loadRobots(
   }
   if (response.status >= 400) {
     const rules: RobotsRules = { rules: [], sitemaps: [] };
-    resolved.robotsCache.set(origin, rules);
+    if (response.status === 404 || response.status === 410) resolved.robotsCache.set(origin, rules);
     return { rules };
   }
   let body: Uint8Array;
@@ -208,17 +208,15 @@ async function loadRobots(
     const read = await readResponseBytes(response, MAX_ROBOTS_RESPONSE_BYTES, `${origin}/robots.txt`);
     if (read.error || read.bytes === undefined) {
       const rules: RobotsRules = { rules: [], sitemaps: [] };
-      resolved.robotsCache.set(origin, rules);
       return { rules, warning: `robots.txt for ${origin} exceeded ${MAX_ROBOTS_RESPONSE_BYTES} bytes; proceeding (fail-open)` };
     }
     body = read.bytes;
   } catch (error) {
     const rules: RobotsRules = { rules: [], sitemaps: [] };
-    resolved.robotsCache.set(origin, rules);
     return { rules, warning: `robots.txt for ${origin} could not be read (${error instanceof Error ? error.message : String(error)}); proceeding (fail-open)` };
   }
   const rules = parseRobots(new TextDecoder().decode(body), userAgent);
-  resolved.robotsCache.set(origin, rules);
+  if (response.status === 200) resolved.robotsCache.set(origin, rules);
   return { rules };
 }
 

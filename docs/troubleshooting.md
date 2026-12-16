@@ -80,8 +80,8 @@ on the network, so forage captured it at `domcontentloaded` instead.
 `robots.txt for <origin> unreachable (...); proceeding (fail-open)`, and the
 matching `proceeding (fail-open)` warnings for a 429, a 5xx, or a robots.txt
 over 256 KiB, mean forage could not read the rules and crawled as if none
-existed. A 4xx robots.txt is treated
-as allow-all without a warning.
+existed. The next request checks again. Other 4xx responses allow the
+current request without a warning. Only 404 and 410 cache that absence.
 
 ## Snapshot store errors
 

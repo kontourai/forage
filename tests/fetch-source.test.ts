@@ -325,3 +325,33 @@ describe("fetchSource() — bounded response streaming", () => {
     assert.equal(result.error?.kind, "response-too-large");
   });
 });
+
+describe("robots cache recovery", () => {
+  for (const cause of ["network", "429", "503", "302", "206", "403"]) {
+    it(`checks again after ${cause} and caches the recovered disallow rule`, async () => {
+      const url = "https://example.test/robots.txt";
+      const fetch = fakeFetch({
+        [url]: [
+          ...(cause === "network" ? [] : [{ status: Number(cause) }]),
+          { body: "User-agent: *\nDisallow: /page" },
+        ],
+        "https://example.test/page": { body: "page" },
+      });
+      let attempts = 0;
+      const options = fastOpts({
+        fetch: async (input, init) => {
+          if (input === url && ++attempts === 1 && cause === "network") {
+            throw new Error("unavailable");
+          }
+          return fetch(input, init);
+        },
+      });
+      const config = cfg({ respectRobots: true });
+      assert.equal((await fetchSource(config, options)).snapshot?.body, "page");
+      assert.equal((await fetchSource(config, options)).error?.kind, "robots-denied");
+      assert.equal((await fetchSource(config, options)).error?.kind, "robots-denied");
+      assert.equal(attempts, 2);
+      assert.equal(fetch.calls.filter((c) => c.url === config.url).length, 1);
+    });
+  }
+});

@@ -187,7 +187,7 @@ export async function discoverSitemapUrls(
   operationalWarnings("sitemap robots.txt", robotsResult, warnings);
 
   let directives: string[] = [];
-  if (typeof robotsResult.snapshot?.body === "string") {
+  if (robotsResult.snapshot?.status === 200 && typeof robotsResult.snapshot.body === "string") {
     const rules = parseRobots(robotsResult.snapshot.body, userAgent);
     options.robotsCache?.set(seedUrl.origin, rules);
     directives = rules.sitemaps;
