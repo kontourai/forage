@@ -376,6 +376,21 @@ describe("sitemap discovery", () => {
     assert.deepEqual(manifest.sitemap, { documentsRead: 1, urlsDiscovered: 2 });
   });
 
+  it("rechecks robots before the seed after a partial sitemap lookup", async () => {
+    const manifest = await crawlWithOptions(
+      { url: origin },
+      sitemapPolicy(),
+      guardedFixture(
+        { ...openRobots, status: 206 },
+        { urlSuffix: "/sitemap.xml", body: "<urlset/>", headers: { "content-type": "application/xml" } },
+        { ...openRobots, body: "User-agent: *\nDisallow: /" },
+        html(`${origin}/`),
+      ),
+    );
+    assert.deepEqual(manifest.pages, []);
+    assert.ok(manifest.warnings.some((warning) => warning.includes("robots-denied")));
+  });
+
   it("uses robots Sitemap directives before the conventional location", async () => {
     const manifest = await crawlWithOptions(
       { url: origin },
