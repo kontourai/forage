@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/kontourai/forage/compare/v1.1.0...v1.2.0) (2026-12-23)
+
+
+### Features
+
+* allow a fetch to be redirected to named hosts ([#113](https://github.com/kontourai/forage/issues/113)) ([4b7d8b9](https://github.com/kontourai/forage/commit/4b7d8b9927a8cbfb69674ca4fe4a2521960de59f))
+
 ## [1.1.0](https://github.com/kontourai/forage/compare/v1.0.3...v1.1.0) (2026-12-23)
 
 
