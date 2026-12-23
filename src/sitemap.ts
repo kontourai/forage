@@ -5,7 +5,7 @@ import type {
   FetchSourceOptions,
   SourceConfig,
 } from "./internal-types.js";
-import { parseRobots } from "./robots.js";
+import { parseRobots, robotsCacheKey } from "./robots.js";
 import { replaySource } from "./snapshot-store.js";
 import type { CrawlPolicy, Seed, Snapshot } from "./types.js";
 
@@ -189,7 +189,7 @@ export async function discoverSitemapUrls(
   let directives: string[] = [];
   if (robotsResult.snapshot?.status === 200 && typeof robotsResult.snapshot.body === "string") {
     const rules = parseRobots(robotsResult.snapshot.body, userAgent);
-    options.robotsCache?.set(seedUrl.origin, rules);
+    options.robotsCache?.set(robotsCacheKey(seedUrl.origin, userAgent), { ...rules, fetchedAt: (options.now ?? Date.now)() });
     directives = rules.sitemaps;
   }
   const sources = directives.length

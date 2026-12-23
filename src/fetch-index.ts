@@ -39,6 +39,9 @@ export {
   resolveSnapshotSourceRef,
   snapshotHashBasis,
 } from "./provenance.js";
+export { isPathAllowed, loadRobotsRules, parseRobots, productToken } from "./robots.js";
+export type { RobotsLookupInput } from "./robots.js";
+export type { RobotsRules } from "./internal-types.js";
 export { decodeTextBody, parseDeclaredCharset } from "./text-body.js";
 export type { DecodedTextBody, DeclaredCharset } from "./text-body.js";
 export type {

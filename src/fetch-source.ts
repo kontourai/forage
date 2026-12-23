@@ -19,7 +19,7 @@ import {
   type RobotsRules,
   type SourceConfig,
 } from "./internal-types.js";
-import { isPathAllowed, parseRobots, productToken } from "./robots.js";
+import { isPathAllowed, loadRobotsRules, productToken } from "./robots.js";
 import { decodeTextBody, parseDeclaredCharset } from "./text-body.js";
 import type { Snapshot } from "./types.js";
 
@@ -160,6 +160,7 @@ async function timedGet(
     return {
       error: {
         kind: error instanceof EgressUrlPolicyError ? "egress-denied" : "network",
+        ...(error instanceof EgressUrlPolicyError ? { code: error.code } : {}),
         message: error instanceof Error ? error.message : String(error),
       },
     };
@@ -168,56 +169,27 @@ async function timedGet(
   }
 }
 
-async function loadRobots(
+function loadRobots(
   origin: string,
   userAgent: string,
   timeoutMs: number,
   resolved: ResolvedOptions,
 ): Promise<{ rules: RobotsRules; warning?: string }> {
-  const cached = resolved.robotsCache.get(origin);
-  if (cached) return { rules: cached };
-  const { response, error } = await timedGet(
-    `${origin}/robots.txt`,
-    { "User-Agent": userAgent, Accept: "text/plain,*/*" },
-    timeoutMs,
-    resolved,
-  );
-  // A failed lookup can be specific to this request's transport or
-  // redirect policy. Never cache its temporary allow-all fallback.
-  if (error || !response) {
-    const rules: RobotsRules = { rules: [], sitemaps: [] };
-    return {
-      rules,
-      warning: `robots.txt for ${origin} unreachable (${error?.kind ?? "no response"}); proceeding (fail-open)`,
-    };
-  }
-  if (response.status >= 500 || response.status === 429) {
-    const rules: RobotsRules = { rules: [], sitemaps: [] };
-    return {
-      rules,
-      warning: `robots.txt for ${origin} returned ${response.status}; proceeding (fail-open)`,
-    };
-  }
-  if (response.status >= 400) {
-    const rules: RobotsRules = { rules: [], sitemaps: [] };
-    if (response.status === 404 || response.status === 410) resolved.robotsCache.set(origin, rules);
-    return { rules };
-  }
-  let body: Uint8Array;
-  try {
-    const read = await readResponseBytes(response, MAX_ROBOTS_RESPONSE_BYTES, `${origin}/robots.txt`);
-    if (read.error || read.bytes === undefined) {
-      const rules: RobotsRules = { rules: [], sitemaps: [] };
-      return { rules, warning: `robots.txt for ${origin} exceeded ${MAX_ROBOTS_RESPONSE_BYTES} bytes; proceeding (fail-open)` };
-    }
-    body = read.bytes;
-  } catch (error) {
-    const rules: RobotsRules = { rules: [], sitemaps: [] };
-    return { rules, warning: `robots.txt for ${origin} could not be read (${error instanceof Error ? error.message : String(error)}); proceeding (fail-open)` };
-  }
-  const rules = parseRobots(new TextDecoder().decode(body), userAgent);
-  if (response.status === 200) resolved.robotsCache.set(origin, rules);
-  return { rules };
+  return loadRobotsRules({
+    origin, userAgent, cache: resolved.robotsCache, now: resolved.now,
+    lookup: async (url, headers) => {
+      const { response, error } = await timedGet(url, headers, timeoutMs, resolved);
+      if (error || !response) return { problem: error?.kind ?? "no response" };
+      return {
+        status: response.status,
+        text: async () => {
+          const read = await readResponseBytes(response, MAX_ROBOTS_RESPONSE_BYTES, url);
+          if (read.error || read.bytes === undefined) throw new Error(`exceeded ${MAX_ROBOTS_RESPONSE_BYTES} bytes`);
+          return new TextDecoder().decode(read.bytes);
+        },
+      };
+    },
+  });
 }
 
 async function requestWithRetries(
@@ -591,6 +563,8 @@ export async function fetchSource(
             {
               error: {
                 kind: "network",
+                code: "REDIRECT_DOWNGRADE",
+                location: next.origin + next.pathname,
                 message: `redirect rejected: HTTPS downgrade to ${next.hostname}`,
               },
             },
@@ -602,6 +576,8 @@ export async function fetchSource(
             {
               error: {
                 kind: "network",
+                code: "REDIRECT_CROSS_HOST",
+                location: next.origin + next.pathname,
                 message: `redirect rejected: cross-host target ${next.hostname}`,
               },
             },

@@ -1,3 +1,4 @@
+import type { EgressPolicyErrorCode } from "./egress.js";
 import type { EgressPolicy, Snapshot, SnapshotStore } from "./types.js";
 
 export type FetchErrorKind =
@@ -18,6 +19,13 @@ export interface FetchError {
   kind: FetchErrorKind;
   message: string;
   status?: number;
+  /**
+   * What happened, for callers that decide by cause: an egress policy code such as
+   * `DNS_FAILURE`, or `REDIRECT_CROSS_HOST` / `REDIRECT_DOWNGRADE`.
+   */
+  code?: EgressPolicyErrorCode | "REDIRECT_CROSS_HOST" | "REDIRECT_DOWNGRADE";
+  /** Where a refused redirect pointed, without credentials, query or fragment. It was not requested. */
+  location?: string;
 }
 
 export interface FetchResult {
@@ -74,6 +82,8 @@ export type FetchLike = (
 export interface RobotsRules {
   rules: Array<{ path: string; allow: boolean }>;
   sitemaps: string[];
+  /** Epoch milliseconds of the lookup. Entries without it do not expire. */
+  fetchedAt?: number;
 }
 
 export interface FetchSourceOptions {

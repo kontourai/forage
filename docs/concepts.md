@@ -92,7 +92,7 @@ consumer can protect any `fetch`-shaped call. See
 frontier page, and it is exported from `@kontourai/forage/fetch` for callers
 that need one page without a frontier. For each request it:
 
-- checks `robots.txt` for the origin (cached per origin), unless
+- checks `robots.txt` for the origin (cached per origin and product token), unless
   `respectRobots` is `false`;
 - waits so requests to one origin are at least `minDelayMs` apart (1,000 ms by
   default);
