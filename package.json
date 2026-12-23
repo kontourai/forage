@@ -1,6 +1,6 @@
 {
   "name": "@kontourai/forage",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Safe, replayable web crawling for review pipelines — a crawler for untrusted URLs.",
   "type": "module",
   "repository": {
