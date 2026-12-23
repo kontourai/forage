@@ -208,7 +208,7 @@ failure. It reads `options.store` but never writes to it.
 | `retries` | `2` | Retries for timeouts, network errors, 429, and 5xx. Capped at 5. |
 | `headers` | none | Extra request headers. |
 | `userAgent` | forage default | The `User-Agent` header. |
-| `respectRobots` | `true` | Check robots.txt. Unreachable, 429, and 5xx robots.txt responses are treated as allow-all, with a warning. Rules match by plain path prefix; `*` and `$` wildcards are not supported. |
+| `respectRobots` | `true` | Check robots.txt. Unreachable, 429, and 5xx robots.txt responses are treated as allow-all, with a warning. Rules match the path and query string as RFC 9309 describes: `*` stands for any characters, a final `$` anchors the end, the longest matching rule wins and `Allow` wins a tie. Every group naming the most specific matching agent applies. |
 | `render` | `false` | `true` always renders; `"on-shell"` renders a JavaScript shell. |
 | `revalidate` | `true` | Send `If-None-Match` and `If-Modified-Since` from the source's latest stored snapshot (read from `options.store`), when its URL is the one being requested. Set `false` when you need a body every time. |
 
@@ -221,7 +221,7 @@ failure. It reads `options.store` but never writes to it.
 | `maxResponseBytes` | A positive integer ceiling on the body kept. A larger declared `Content-Length` fails early. Otherwise the body is checked as it is read, but the guard downloads the whole response before returning it, so with the guard this limits what is kept, not what is downloaded. Rendered HTML over the limit falls back to the plain snapshot with a warning. |
 | `renderImpl` | A `RenderImpl` to use instead of loading `playwright`. |
 | `now`, `clock`, `sleep`, `random`, `schedule` | Injectable time and randomness, for tests. |
-| `politenessState`, `robotsCache` | Maps that share politeness timing and robots.txt rules across calls. They default to process-wide maps. The robots cache retains rules from HTTP 200 and empty rules for 404 or 410. After a failed or incomplete lookup the next request checks again. |
+| `politenessState`, `robotsCache` | Maps that share politeness timing and robots.txt rules across calls. They default to process-wide maps. The robots cache retains rules from HTTP 200 and empty rules for 404 or 410 for up to 24 hours, separately for each origin and product token. After a failed or incomplete lookup the next request checks again. If a refresh fails, the expired rules stay in force. |
 
 #### FetchErrorKind
 
@@ -238,6 +238,18 @@ failure. It reads `options.store` but never writes to it.
 | `too-many-redirects` | More than 5 redirects. |
 | `no-snapshot` | Replay found no stored snapshot for the source. |
 | `snapshot-corrupt`, `snapshot-store-error` | Replay could not read a trustworthy snapshot. |
+
+An error may also carry `code`, for callers that act on the cause: an egress policy code such as
+`DNS_FAILURE`, or `REDIRECT_CROSS_HOST` or `REDIRECT_DOWNGRADE` for a refused redirect. A refused redirect
+includes `location`, the address it pointed to without credentials, query or fragment. forage did not
+request that address.
+
+### robots.txt rules
+
+For a fetcher with its own transport. `loadRobotsRules({ origin, userAgent, cache, now, lookup })` returns the
+rules for one crawler, with the caching and fallback `fetchSource()` uses. `lookup` makes the request.
+`isPathAllowed(rules, target)` checks a path with its query string. `parseRobots(text, userAgent)` and
+`productToken(userAgent)` are the steps underneath.
 
 ### Provenance references
 

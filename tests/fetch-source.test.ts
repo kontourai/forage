@@ -355,3 +355,21 @@ describe("robots cache recovery", () => {
     });
   }
 });
+
+describe("error causes", () => {
+  const redirect = (from: string, location: string) => fetchSource(
+    cfg({ url: from }),
+    fastOpts({ fetch: async () => new Response(null, { status: 301, headers: { location } }) }),
+  );
+  it("says where a refused redirect pointed, without its query or credentials", async () => {
+    const { error } = await redirect("https://www.example.test/a", "https://user:secret@example.test/a?token=secret#x");
+    assert.deepEqual([error?.kind, error?.code, error?.location], ["network", "REDIRECT_CROSS_HOST", "https://example.test/a"]);
+    assert.doesNotMatch(JSON.stringify(error), /secret/);
+    assert.equal((await redirect("https://example.test/a", "http://example.test/a")).error?.code, "REDIRECT_DOWNGRADE");
+  });
+  it("carries the egress policy code", async () => {
+    const { error } = await fetchSource(cfg({ url: "http://127.0.0.1/", egress: { guarded: true } }), { ...fastOpts({}), fetch: undefined });
+    assert.equal(error?.kind, "egress-denied");
+    assert.ok(error?.code && error.message.includes(error.code));
+  });
+});
