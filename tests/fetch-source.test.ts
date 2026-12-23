@@ -356,6 +356,47 @@ describe("robots cache recovery", () => {
   }
 });
 
+describe("redirects to an allowed host", () => {
+  const start = "https://docs.example.test/pub?output=csv";
+  const target = "https://files-01.usercontent.test/a/b?once=1";
+  type Call = { url: string; headers: Record<string, string> };
+  const visit = async (config: Partial<SourceConfig>, location = target, robots = "") => {
+    const calls: Call[] = [];
+    const result = await fetchSource(cfg({ url: start, ...config }), fastOpts({
+      fetch: async (url: string, init: { headers: Record<string, string> }) => {
+        calls.push({ url, headers: init.headers });
+        if (url.endsWith("/robots.txt")) return new Response(robots, { status: robots ? 200 : 404 });
+        return url === start ? new Response(null, { status: 307, headers: { location } }) : new Response("date,venue", { headers: { "content-type": "text/csv" } });
+      },
+    }));
+    return { ...result, calls };
+  };
+
+  it("follows a named host or subdomain, and nothing else", async () => {
+    for (const redirectHosts of [["*.usercontent.test"], ["files-01.usercontent.test"]]) assert.equal((await visit({ redirectHosts })).snapshot?.body, "date,venue");
+    for (const redirectHosts of [undefined, [], ["usercontent.test"], ["*.content.test"], ["docs.example.test"]]) assert.equal((await visit({ redirectHosts })).error?.code, "REDIRECT_CROSS_HOST");
+    const allowed = { redirectHosts: ["*.usercontent.test"] };
+    assert.equal((await visit(allowed, "https://usercontent.test.evil.test/x")).error?.code, "REDIRECT_CROSS_HOST");
+    assert.equal((await visit(allowed, "https://files-01.usercontent.test:8443/x")).error?.code, "REDIRECT_CROSS_HOST");
+    assert.equal((await visit(allowed, "http://files-01.usercontent.test/x")).error?.code, "REDIRECT_DOWNGRADE");
+  });
+
+  it("keeps the caller's headers away from it and obeys its robots.txt", async () => {
+    const config = { redirectHosts: ["*.usercontent.test"], headers: { Authorization: "secret" }, respectRobots: true };
+    const { calls, snapshot } = await visit(config);
+    assert.equal(snapshot?.body, "date,venue");
+    assert.equal(calls.find((c) => c.url === start)?.headers.Authorization, "secret");
+    assert.doesNotMatch(JSON.stringify(calls.find((c) => c.url === target)), /secret/);
+    assert.equal((await visit(config, target.replace("files-01", "files-02"), "User-agent: *\nDisallow: /a")).error?.kind, "robots-denied");
+  });
+
+  it("refuses an entry that is not a plain hostname", async () => {
+    for (const entry of ["*", "*.test", "https://a.example.test", "a.example.test/x", "10.0.0.1", "A.example.test", ""]) {
+      assert.equal((await visit({ redirectHosts: [entry] })).error?.kind, "invalid-config", entry);
+    }
+  });
+});
+
 describe("error causes", () => {
   const redirect = (from: string, location: string) => fetchSource(
     cfg({ url: from }),

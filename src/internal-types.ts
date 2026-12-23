@@ -43,6 +43,14 @@ export interface SourceConfig {
   headers?: Record<string, string>;
   userAgent?: string;
   respectRobots?: boolean;
+  /**
+   * Other hosts a plain fetch may be redirected to, for services that hand a
+   * download to a second address. Each entry is an exact hostname, or `*.` and a
+   * domain for its subdomains. Empty by default, so a redirect must stay on the
+   * same host. The robots rules, egress policy and delay of the new host apply,
+   * `headers` are not sent to it, and a redirect never drops from HTTPS to HTTP.
+   */
+  redirectHosts?: readonly string[];
   /** Render after plain fetch, always or only when the response is a JS shell. */
   render?: boolean | "on-shell";
   /**

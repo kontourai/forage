@@ -55,6 +55,19 @@ interface ResolvedOptions {
   robotsCache: Map<string, RobotsRules>;
 }
 
+const HOST_LABELS = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/;
+/** A hostname with at least two labels, so `*.com` or an address cannot be allowed. */
+function isRedirectHost(entry: unknown): entry is string {
+  if (typeof entry !== "string" || !HOST_LABELS.test(entry)) return false;
+  return !entry.startsWith("*.") || entry.slice(2).includes(".");
+}
+
+function allowsRedirectTo(url: URL, hosts: readonly string[] | undefined): boolean {
+  if (url.port !== "") return false;
+  return (hosts ?? []).some((entry) =>
+    entry.startsWith("*.") ? url.hostname.endsWith(entry.slice(1)) : url.hostname === entry);
+}
+
 function resolveOptions(
   config: SourceConfig,
   options: FetchSourceOptions,
@@ -396,6 +409,15 @@ export async function fetchSource(
       Math.min(config.retries ?? DEFAULT_RETRIES, MAX_RETRIES),
     );
     const respectRobots = config.respectRobots ?? true;
+    const badHost = (config.redirectHosts ?? []).find((entry) => !isRedirectHost(entry));
+    if (badHost !== undefined) {
+      return {
+        error: {
+          kind: "invalid-config",
+          message: `redirectHosts entry must be a hostname or "*." and a domain: ${JSON.stringify(badHost)}`,
+        },
+      };
+    }
     const resolved = resolveOptions(config, options);
     const baseHeaders: Record<string, string> = {
       Accept: "text/html,application/xhtml+xml,text/plain,*/*",
@@ -455,7 +477,14 @@ export async function fetchSource(
       }
 
       let headers =
-        hop === 0 ? { ...baseHeaders } : withoutConditionalHeaders(baseHeaders);
+        hop === 0
+          ? { ...baseHeaders }
+          : withoutConditionalHeaders(
+              // The caller's own headers may hold credentials for the first host.
+              currentUrl.host === startUrl.host
+                ? baseHeaders
+                : { Accept: baseHeaders.Accept!, "User-Agent": userAgent },
+            );
       const matchesPrior =
         config.revalidate !== false
         && prior !== undefined && sameResource(currentUrl.href, prior.url);
@@ -571,7 +600,7 @@ export async function fetchSource(
             warnings,
           );
         }
-        if (next.host !== startUrl.host) {
+        if (next.host !== startUrl.host && !allowsRedirectTo(next, config.redirectHosts)) {
           return withWarnings(
             {
               error: {

@@ -209,6 +209,7 @@ failure. It reads `options.store` but never writes to it.
 | `headers` | none | Extra request headers. |
 | `userAgent` | forage default | The `User-Agent` header. |
 | `respectRobots` | `true` | Check robots.txt. Unreachable, 429, and 5xx robots.txt responses are treated as allow-all, with a warning. Rules match the path and query string as RFC 9309 describes: `*` stands for any characters, a final `$` anchors the end, the longest matching rule wins and `Allow` wins a tie. Every group naming the most specific matching agent applies. |
+| `redirectHosts` | none | Other hosts a plain fetch may be redirected to: an exact hostname, or `*.` and a domain. Each hop still passes the egress policy, the new host's robots.txt and `minDelayMs`. Your `headers` are not sent there, and HTTPS never drops to HTTP. Browser rendering ignores this. |
 | `render` | `false` | `true` always renders; `"on-shell"` renders a JavaScript shell. |
 | `revalidate` | `true` | Send `If-None-Match` and `If-Modified-Since` from the source's latest stored snapshot (read from `options.store`), when its URL is the one being requested. Set `false` when you need a body every time. |
 
