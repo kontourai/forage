@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/kontourai/forage/compare/v1.0.3...v1.1.0) (2026-12-23)
+
+
+### Features
+
+* follow robots.txt wildcards and groups, and report why a fetch failed ([#111](https://github.com/kontourai/forage/issues/111)) ([a701b20](https://github.com/kontourai/forage/commit/a701b201c46eda0a74723ac6a27d922c3c9d3570))
+
 ## [1.0.3](https://github.com/kontourai/forage/compare/v1.0.2...v1.0.3) (2026-12-16)
 
 
