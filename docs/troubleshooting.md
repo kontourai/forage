@@ -46,7 +46,12 @@ or `[::1]`. In `crawl()`, anything else, including `localhost`, is an
 `fetchSource()` follows redirects itself. It refuses one to another host, or
 from `https:` to `http:`, with a `network` error such as
 `redirect rejected: cross-host target other.example`. More than 5 hops is
-`too-many-redirects`. These limits are fixed.
+`too-many-redirects`.
+
+Some services hand a download to a second address: a published Google Sheet
+redirects to a `googleusercontent.com` host. Name that host in the source's
+`redirectHosts`, exactly or as `*.googleusercontent.com`. The other limits are
+fixed.
 
 ## The manifest is truncated
 
