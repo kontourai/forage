@@ -208,7 +208,7 @@ failure. It reads `options.store` but never writes to it.
 | `retries` | `2` | Retries for timeouts, network errors, 429, and 5xx. Capped at 5. |
 | `headers` | none | Extra request headers. |
 | `userAgent` | forage default | The `User-Agent` header. |
-| `respectRobots` | `true` | Check robots.txt. Unreachable, 429, and 5xx robots.txt responses are treated as allow-all, with a warning. Rules match the path and query string as RFC 9309 describes: `*` stands for any characters, a final `$` anchors the end, the longest matching rule wins and `Allow` wins a tie. Every group naming the most specific matching agent applies. |
+| `respectRobots` | `true` | Check robots.txt. By default, unreachable, 429 and 5xx responses produce a warning and reuse earlier rules or allow the read if none are available. Rules match the path and query string as RFC 9309 describes: `*` stands for any characters, a final `$` anchors the end, the longest matching rule wins and `Allow` wins a tie. Every group naming the most specific matching agent applies. |
 | `redirectHosts` | none | Other hosts a plain fetch may be redirected to: an exact hostname, or `*.` and a domain. Each hop still passes the egress policy, the new host's robots.txt and `minDelayMs`. Your `headers` are not sent there, and HTTPS never drops to HTTP. Browser rendering ignores this. |
 | `render` | `false` | `true` always renders; `"on-shell"` renders a JavaScript shell. |
 | `revalidate` | `true` | Send `If-None-Match` and `If-Modified-Since` from the source's latest stored snapshot (read from `options.store`), when its URL is the one being requested. Set `false` when you need a body every time. |
@@ -222,17 +222,18 @@ failure. It reads `options.store` but never writes to it.
 | `maxResponseBytes` | A positive integer ceiling on the body kept. A larger declared `Content-Length` fails early. Otherwise the body is checked as it is read, but the guard downloads the whole response before returning it, so with the guard this limits what is kept, not what is downloaded. Rendered HTML over the limit falls back to the plain snapshot with a warning. |
 | `renderImpl` | A `RenderImpl` to use instead of loading `playwright`. |
 | `now`, `clock`, `sleep`, `random`, `schedule` | Injectable time and randomness, for tests. |
-| `politenessState`, `robotsCache` | Maps that share politeness timing and robots.txt rules across calls. They default to process-wide maps. The robots cache retains rules from HTTP 200 and empty rules for 404 or 410 for up to 24 hours, separately for each origin and product token. After a failed or incomplete lookup the next request checks again. If a refresh fails, the expired rules stay in force. |
+| `deferOnRobotsFailure` | Set to `true` to require a fresh cached decision, readable HTTP 200 or an explicit HTTP 404/410 before each plain hop or the initial request when rendering. Any other reply (including HTTP 206) or lookup failure defers that read with a `network` error carrying `robotsUnavailable: true`. No automatic retry is scheduled. Requires robots checks. |
+| `politenessState`, `robotsCache` | Maps that share politeness timing and robots.txt rules across calls. They default to process-wide maps. The robots cache retains rules from HTTP 200 and empty rules for 404 or 410 for up to 24 hours, separately for each origin and product token. After a failed or incomplete lookup the next request checks again. By default a failed refresh uses expired rules. Deferral requires a timestamp less than 24 hours old and refreshes undated or future-dated entries. |
 
 #### FetchErrorKind
 
 | Kind | Cause |
 | --- | --- |
-| `invalid-config` | Missing `id`, or an invalid `maxResponseBytes`. |
+| `invalid-config` | Missing `id`, invalid `maxResponseBytes`, or deferral with `respectRobots: false`. |
 | `invalid-url` | The URL is invalid or not HTTP, or a redirect `Location` does not parse. |
 | `robots-denied` | robots.txt disallows the path for your user agent's product token. |
 | `timeout` | The request did not finish within `timeoutMs`, after retries. |
-| `network` | A transport failure, or a redirect to another host or from `https:` to `http:`. |
+| `network` | A deferred rules check (`robotsUnavailable: true`), a transport failure, or a redirect to another host or from `https:` to `http:`. |
 | `egress-denied` | The guard refused the target. The message carries the `EgressPolicyErrorCode`. |
 | `http-error` | A non-2xx status (with `status` set), a redirect without `Location`, or an unexpected 304. |
 | `response-too-large` | The body exceeded `maxResponseBytes`. |
@@ -249,6 +250,9 @@ request that address.
 
 For a fetcher with its own transport. `loadRobotsRules({ origin, userAgent, cache, now, lookup })` returns the
 rules for one crawler, with the caching and fallback `fetchSource()` uses. `lookup` makes the request.
+For callers that require confirmation, pass `requireFreshCache: true` and check for
+`resolved: true` before using the rules. Only a fresh timestamped entry, a readable
+HTTP 200 or a 404/410 sets that flag. A resolved result can still disallow the path.
 `isPathAllowed(rules, target)` checks a path with its query string. `parseRobots(text, userAgent)` and
 `productToken(userAgent)` are the steps underneath.
 

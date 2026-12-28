@@ -109,6 +109,13 @@ that need one page without a frontier. For each request it:
 It returns `{ snapshot?, error?, warnings? }`. It never throws for an
 operational failure, and it never writes to the store.
 
+For a job that needs confirmed rules, pass `{ deferOnRobotsFailure: true }` as
+the second argument to `fetchSource`. If the rules lookup fails, record the
+read as incomplete and check again later. This option applies at each plain
+redirect hop and before rendering starts. Browser navigations after that
+initial check remain outside its scope. The caller still needs permission
+to collect the source.
+
 ### Adaptive rendering
 
 `render: "on-shell"` renders a page in a browser only when the plain HTML

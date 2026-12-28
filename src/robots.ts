@@ -127,6 +127,8 @@ export interface RobotsLookupInput {
   userAgent: string;
   /** Shared across calls. Entries are kept per origin and product token for 24 hours. */
   cache: Map<string, RobotsRules>;
+  /** Refresh undated and future-dated entries before relying on them. */
+  requireFreshCache?: boolean;
   /** Epoch milliseconds. */
   now: () => number;
   /** Make one GET with the caller's own transport. Return `problem` when there was no response. */
@@ -136,22 +138,31 @@ export interface RobotsLookupInput {
 
 /**
  * The rules one crawler must follow at one origin, from the cache or a fresh lookup.
+ * Only a complete rules response, a known absence (404/410) or a valid cache hit
+ * sets resolved. Callers can defer all other reads without interpreting warnings.
  * Never throws. When the site gives no usable answer, rules read earlier stay in
  * force even if they expired; with none, everything is allowed. Both carry a warning.
  */
-export async function loadRobotsRules(input: RobotsLookupInput): Promise<{ rules: RobotsRules; warning?: string }> {
+export async function loadRobotsRules(input: RobotsLookupInput): Promise<{ rules: RobotsRules; warning?: string; resolved?: true }> {
   const { origin, userAgent, cache, now } = input;
   const key = robotsCacheKey(origin, userAgent);
   const cached = cache.get(key);
-  if (cached && (cached.fetchedAt === undefined || now() - cached.fetchedAt < ROBOTS_MAX_AGE_MS)) return { rules: cached };
+  if (cached) {
+    const age = cached.fetchedAt === undefined ? undefined : now() - cached.fetchedAt;
+    if (age !== undefined && age >= 0 && age < ROBOTS_MAX_AGE_MS) {
+      return { rules: cached, resolved: true };
+    }
+    // Keep the original behavior for callers that provide timeless rules.
+    if (!input.requireFreshCache && (age === undefined || age < 0)) return { rules: cached };
+  }
   // A failed lookup can be specific to this request's transport or redirect
   // policy, so its fallback is never cached.
   const fallback = (problem: string): { rules: RobotsRules; warning: string } => cached
     ? { rules: cached, warning: `robots.txt for ${origin} ${problem}; using the rules read earlier` }
     : { rules: { rules: [], sitemaps: [] }, warning: `robots.txt for ${origin} ${problem}; proceeding (fail-open)` };
-  const remember = (rules: RobotsRules): { rules: RobotsRules } => {
+  const remember = (rules: RobotsRules): { rules: RobotsRules; resolved: true } => {
     cache.set(key, { ...rules, fetchedAt: now() });
-    return { rules };
+    return { rules, resolved: true };
   };
   try {
     const answer = await input.lookup(`${origin}/robots.txt`, { "User-Agent": userAgent, Accept: "text/plain,*/*" });
