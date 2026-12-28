@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/kontourai/forage/compare/v1.2.0...v1.3.0) (2026-12-28)
+
+
+### Features
+
+* defer single-page reads when robots rules cannot be confirmed ([#116](https://github.com/kontourai/forage/issues/116)) ([70a010a](https://github.com/kontourai/forage/commit/70a010af83f2fe81b2fefe8b110952b1f634b2bb))
+
 ## [1.2.0](https://github.com/kontourai/forage/compare/v1.1.0...v1.2.0) (2026-12-23)
 
 
