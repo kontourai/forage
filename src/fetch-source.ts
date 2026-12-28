@@ -187,9 +187,10 @@ function loadRobots(
   userAgent: string,
   timeoutMs: number,
   resolved: ResolvedOptions,
-): Promise<{ rules: RobotsRules; warning?: string }> {
+  requireFreshCache: boolean,
+): ReturnType<typeof loadRobotsRules> {
   return loadRobotsRules({
-    origin, userAgent, cache: resolved.robotsCache, now: resolved.now,
+    origin, userAgent, cache: resolved.robotsCache, now: resolved.now, requireFreshCache,
     lookup: async (url, headers) => {
       const { response, error } = await timedGet(url, headers, timeoutMs, resolved);
       if (error || !response) return { problem: error?.kind ?? "no response" };
@@ -409,6 +410,9 @@ export async function fetchSource(
       Math.min(config.retries ?? DEFAULT_RETRIES, MAX_RETRIES),
     );
     const respectRobots = config.respectRobots ?? true;
+    if (options.deferOnRobotsFailure && !respectRobots) {
+      return { error: { kind: "invalid-config", message: "Deferral requires robots checks" } };
+    }
     const badHost = (config.redirectHosts ?? []).find((entry) => !isRedirectHost(entry));
     if (badHost !== undefined) {
       return {
@@ -448,7 +452,14 @@ export async function fetchSource(
           userAgent,
           timeoutMs,
           resolved,
+          options.deferOnRobotsFailure ?? false,
         );
+        if (options.deferOnRobotsFailure && !robots.resolved) {
+          return withWarnings(
+            { error: { kind: "network", robotsUnavailable: true, message: "Could not confirm robots.txt rules" } },
+            warnings,
+          );
+        }
         if (robots.warning) warnings.push(robots.warning);
         if (
           !isPathAllowed(

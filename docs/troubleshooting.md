@@ -89,6 +89,11 @@ existed. The next request checks again. If forage read the rules earlier, it kee
 using them and the warning ends `using the rules read earlier`. Other 4xx responses allow the
 current request without a warning. Only 404 and 410 cache that absence.
 
+When a single-page caller sets `deferOnRobotsFailure: true`, an inconclusive check
+returns `error.robotsUnavailable` instead. The target at that hop was skipped.
+Try again later with the same policy. A `robots-denied` error means the rules
+explicitly disallow the path.
+
 ## Snapshot store errors
 
 | Symptom | Meaning |

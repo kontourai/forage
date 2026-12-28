@@ -16,6 +16,8 @@ export type FetchErrorKind =
   | "snapshot-store-error";
 
 export interface FetchError {
+  /** The rules lookup was inconclusive. No target was requested at this hop. */
+  robotsUnavailable?: true;
   kind: FetchErrorKind;
   message: string;
   status?: number;
@@ -90,7 +92,7 @@ export type FetchLike = (
 export interface RobotsRules {
   rules: Array<{ path: string; allow: boolean }>;
   sitemaps: string[];
-  /** Epoch milliseconds of the lookup. Entries without it do not expire. */
+  /** Epoch milliseconds of the lookup. Undated entries do not expire unless the caller requires fresh rules. */
   fetchedAt?: number;
 }
 
@@ -102,6 +104,8 @@ export interface FetchSourceOptions {
   random?: () => number;
   schedule?: (ms: number, cb: () => void) => () => void;
   politenessState?: Map<string, number>;
+  /** Skip the target if the rules check could not be resolved. Requires respectRobots. */
+  deferOnRobotsFailure?: boolean;
   robotsCache?: Map<string, RobotsRules>;
   store?: SnapshotStore;
   /** Maximum body bytes to retain in any returned source snapshot. */
